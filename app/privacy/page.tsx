@@ -5,7 +5,7 @@ import { getSiteSettings } from "@/lib/domain/siteSettings";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { serviceName } = await getSiteSettings();
-  return { title: `개인정보 처리방침 - ${serviceName ?? "올인픽"}` };
+  return { title: `개인정보 처리방침 - ${serviceName ?? "올인픽"}`, alternates: { canonical: "/privacy" } };
 }
 
 /** Shown in place of operator facts an admin hasn't entered yet (admins see a warning at /admin). */

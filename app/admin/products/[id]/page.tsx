@@ -10,6 +10,7 @@ import { DeleteProductButton } from "@/components/DeleteProductButton";
 import { ServerlessCrawlerTestTool } from "@/components/ServerlessCrawlerTestTool";
 import { CollectLogPanel } from "@/components/CollectLogPanel";
 import { collectStatusLabel } from "@/lib/collectStatusLabels";
+import { adminListQuery, parseAdminListState } from "@/lib/adminProductList";
 
 const STATUS_LABEL: Record<string, string> = {
   initial: "정상",
@@ -18,13 +19,15 @@ const STATUS_LABEL: Record<string, string> = {
   decrease: "가격변경",
 };
 
-export default async function AdminProductDetailPage({ params }: PageProps<"/admin/products/[id]">) {
+export default async function AdminProductDetailPage({ params, searchParams }: PageProps<"/admin/products/[id]">) {
   const currentUser = await getCurrentUser();
   if (!currentUser || currentUser.role !== "admin") {
     return <p className="text-sm text-zinc-500">관리자만 접근할 수 있습니다.</p>;
   }
 
   const { id } = await params;
+  // The list's search and filter, passed along by /admin, so we return to the same view.
+  const listQuery = adminListQuery(parseAdminListState(await searchParams));
   const product = await getProductById(id);
   if (!product) notFound();
 
@@ -38,6 +41,9 @@ export default async function AdminProductDetailPage({ params }: PageProps<"/adm
   return (
     <div className="flex flex-col gap-8">
       <div>
+        <div className="mb-4">
+          <BackToListButton listQuery={listQuery} />
+        </div>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm text-zinc-500">{product.brand}</p>
@@ -131,7 +137,12 @@ export default async function AdminProductDetailPage({ params }: PageProps<"/adm
         <p className="text-xs text-zinc-500">
           잘못 등록됐거나 더 이상 판매하지 않는 상품을 지웁니다. 가격 이력과 사용자들의 추적도 함께 지워집니다.
         </p>
-        <DeleteProductButton productId={product.id} trackerCount={trackerCount} />
+        <DeleteProductButton
+          productId={product.id}
+          productName={product.name}
+          trackerCount={trackerCount}
+          listQuery={listQuery}
+        />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -145,6 +156,27 @@ export default async function AdminProductDetailPage({ params }: PageProps<"/adm
           pageSize={COLLECT_LOG_PAGE_SIZE}
         />
       </div>
+      <div className="flex justify-center border-t border-zinc-200 pt-6 dark:border-zinc-800">
+        <BackToListButton listQuery={listQuery} />
+      </div>
     </div>
+  );
+}
+
+/** "목록보기": back to /admin with the search and filter the admin came from. */
+function BackToListButton({ listQuery }: { listQuery: string }) {
+  return (
+    <Link
+      href={`/admin${listQuery}`}
+      className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+    >
+      <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
+      목록보기
+      {listQuery && (
+        <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-medium dark:bg-zinc-900/15">검색·필터 유지</span>
+      )}
+    </Link>
   );
 }

@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getProductById, incrementViewCount, countTrackers } from "@/lib/domain/products";
-import { listPriceHistory } from "@/lib/domain/priceHistory";
+import { listPriceHistory, getPriceRange } from "@/lib/domain/priceHistory";
+import { DEFAULT_SERVICE_NAME, renderProductSeo } from "@/lib/seo";
 import { getTracking } from "@/lib/domain/tracking";
 import { getCurrentUser } from "@/lib/session";
 import { formatKrw, formatDateTime, formatDate } from "@/lib/format";
@@ -20,6 +22,46 @@ const CHANGE_LABEL: Record<string, string> = {
   decrease: "가격 하락",
   same: "변동 없음",
 };
+
+/**
+ * Search-result title, description and link preview per product, from the
+ * admin templates (사이트 정보 → 검색 결과 제목/설명 (상품 페이지)). Products
+ * without collected info, and samples, are kept out of the index.
+ */
+export async function generateMetadata({ params }: PageProps<"/product/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const [product, site] = await Promise.all([getProductById(id), getSiteSettings()]);
+  if (!product) return {};
+  const canonical = `/product/${product.id}`;
+  if (isAwaitingFirstCollection(product) || product.isSeed || product.salePrice == null) {
+    return { alternates: { canonical }, robots: { index: false, follow: true } };
+  }
+
+  const range = await getPriceRange(id);
+  const vars = {
+    name: product.name,
+    brand: product.brand,
+    salePrice: product.salePrice,
+    discountRate: product.discountRate,
+    lowestPrice: range?.min ?? null,
+    service: site.serviceName ?? DEFAULT_SERVICE_NAME,
+  };
+  const title = site.productSeoTitle ? renderProductSeo(site.productSeoTitle, vars) : product.name;
+  const description = site.productSeoDescription ? renderProductSeo(site.productSeoDescription, vars) : undefined;
+  return {
+    // absolute: the template already carries the service name.
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "website",
+      url: canonical,
+      title,
+      description,
+      ...(product.imageUrl ? { images: [{ url: product.imageUrl, alt: product.name }] } : {}),
+    },
+  };
+}
 
 export default async function ProductDetailPage({ params }: PageProps<"/product/[id]">) {
   const { id } = await params;

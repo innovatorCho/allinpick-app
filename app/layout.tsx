@@ -9,6 +9,7 @@ import { countUnread } from "@/lib/domain/notifications";
 import { countOpenErrors } from "@/lib/domain/errorLogs";
 import { getSiteSettings } from "@/lib/domain/siteSettings";
 import { getBaseUrl } from "@/lib/auth/providers";
+import { DEFAULT_SERVICE_NAME } from "@/lib/seo";
 import { KakaoChannelButton } from "@/components/KakaoChannelButton";
 import { NotificationsButton } from "@/components/NotificationsButton";
 
@@ -32,10 +33,15 @@ function googleVerificationCode(value: string | null): string | undefined {
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteSettings();
   const google = googleVerificationCode(site.googleSiteVerification);
+  const title = site.siteTitle ?? DEFAULT_SERVICE_NAME;
+  const description = site.siteDescription ?? undefined;
   return {
     metadataBase: new URL(getBaseUrl()),
-    title: "올인픽 - 올리브영 최저가 알림",
-    description: "올리브영 관심 상품을 등록하면 가격이 내려갈 때 알려드려요.",
+    title,
+    description,
+    applicationName: site.serviceName ?? DEFAULT_SERVICE_NAME,
+    // Link previews (KakaoTalk, social); pages override title/url/image.
+    openGraph: { type: "website", locale: "ko_KR", siteName: site.serviceName ?? DEFAULT_SERVICE_NAME, title, description },
     // Google Search Console ownership check (admin: 사이트 정보 → 구글 서치콘솔 확인 코드).
     ...(google ? { verification: { google } } : {}),
   };

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductEntryForm } from "@/components/ProductEntryForm";
 import { getSiteSettings } from "@/lib/domain/siteSettings";
@@ -6,6 +7,8 @@ import { BrandMarkSvg } from "@/components/BrandMark";
 import { listPopularProducts, getProductById } from "@/lib/domain/products";
 import { listTrackingForUser } from "@/lib/domain/tracking";
 import { getCurrentUser } from "@/lib/session";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const currentUser = await getCurrentUser();

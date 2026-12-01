@@ -5,7 +5,7 @@ import { GuideText } from "@/components/GuideText";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { serviceName } = await getSiteSettings();
-  return { title: `이용 가이드 - ${serviceName ?? "올인픽"}` };
+  return { title: `이용 가이드 - ${serviceName ?? "올인픽"}`, alternates: { canonical: "/guide" } };
 }
 
 /** The shopper manual; its text is edited at /admin/settings ("이용 가이드"). */

@@ -30,6 +30,10 @@ export type SiteSettingKey =
   | "homeEntryHelp"
   | "registeringNotice"
   | "userGuide"
+  | "siteTitle"
+  | "siteDescription"
+  | "productSeoTitle"
+  | "productSeoDescription"
   | "googleSiteVerification";
 
 export interface SiteSettingField {
@@ -287,6 +291,48 @@ export const SITE_SETTING_FIELDS: SiteSettingField[] = [
     maxLength: 8000,
     rows: 24,
     editInPlace: true,
+  },
+  {
+    key: "siteTitle",
+    env: "SITE_TITLE",
+    label: "검색 결과 제목 (홈)",
+    help: "구글 검색 결과와 브라우저 탭에 보이는 홈 화면 제목이에요. 가이드·처리방침 등 다른 화면 제목의 기본값이기도 해요.",
+    defaultValue: "올인픽 - 올리브영 최저가 알림",
+    required: false,
+    multiline: false,
+    maxLength: 70,
+  },
+  {
+    key: "siteDescription",
+    env: "SITE_DESCRIPTION",
+    label: "검색 결과 설명 (홈)",
+    help: "구글 검색 결과에서 제목 아래 보이는 설명이에요. 80~150자 정도가 좋아요.",
+    defaultValue:
+      "올리브영 상품 링크만 붙여넣으면 가격을 매일 대신 확인하고, 가격이 내려가거나 목표가에 닿으면 카카오톡·기기 알림으로 알려드려요. 상품별 가격 변동 그래프와 최저가 기록도 볼 수 있어요.",
+    required: false,
+    multiline: true,
+    maxLength: 300,
+  },
+  {
+    key: "productSeoTitle",
+    env: "SITE_PRODUCT_SEO_TITLE",
+    label: "검색 결과 제목 (상품 페이지)",
+    help: "상품 페이지마다 이 틀로 제목을 만들어요. 쓸 수 있는 값: {name} 상품명, {brand} 브랜드, {price} 현재가, {discount} '33% 할인'(할인 없으면 빈칸), {lowest} 기록된 최저가, {service} 서비스 이름.",
+    defaultValue: "{name} 최저가 {price} | {service}",
+    required: false,
+    multiline: false,
+    maxLength: 120,
+  },
+  {
+    key: "productSeoDescription",
+    env: "SITE_PRODUCT_SEO_DESCRIPTION",
+    label: "검색 결과 설명 (상품 페이지)",
+    help: "상품 페이지마다 이 틀로 설명을 만들어요. 쓸 수 있는 값은 위 제목과 같아요.",
+    defaultValue:
+      "{brand} {name} 올리브영 현재가 {price} {discount}, 기록된 최저가 {lowest}. 가격 변동 그래프를 확인하고, 가격이 내려가면 알림을 받아보세요.",
+    required: false,
+    multiline: true,
+    maxLength: 300,
   },
   {
     key: "googleSiteVerification",

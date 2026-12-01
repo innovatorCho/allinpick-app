@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { adminListQuery, parseAdminListState } from "@/lib/adminProductList";
 import { requireAdmin } from "@/lib/session";
 import { setCuratorUrl, getProductById, deleteProduct, markDueNow } from "@/lib/domain/products";
 import { recollectProduct } from "@/lib/domain/collection";
@@ -91,14 +92,14 @@ export interface DeleteProductState {
   error?: string;
 }
 
-/** Admin "상품 삭제": removes the product with its history and every user's tracking of it. */
 /** Older collect-attempt logs for the admin product page's "더 보기". */
 export async function loadCollectLogsAction(productId: string, offset: number): Promise<CollectLogEntry[]> {
   await requireAdmin();
   return listCollectLogs(productId, COLLECT_LOG_PAGE_SIZE, Math.max(0, Math.floor(offset)));
 }
 
-export async function deleteProductAction(productId: string): Promise<DeleteProductState> {
+/** Admin "상품 삭제": removes the product with its history and every user's tracking of it. */
+export async function deleteProductAction(productId: string, listQuery: string): Promise<DeleteProductState> {
   await requireAdmin();
   try {
     await deleteProduct(productId);
@@ -107,7 +108,8 @@ export async function deleteProductAction(productId: string): Promise<DeleteProd
     return { error: dbErrorMessage(err) ?? "상품을 삭제하지 못했습니다. 오류 로그를 확인해주세요." };
   }
   revalidatePath("/", "layout");
-  redirect("/admin");
+  // Back to the list the admin came from; re-parsed so only q/curator can end up in the URL.
+  redirect(`/admin${adminListQuery(parseAdminListState(Object.fromEntries(new URLSearchParams(listQuery))))}`);
 }
 
 /** Dev-only sample data generator, wired to an admin-screen button (AGENTS.md §16). */

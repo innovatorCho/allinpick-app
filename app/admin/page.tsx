@@ -6,8 +6,12 @@ import { collectStatusLabel } from "@/lib/collectStatusLabels";
 import { SeedDataButton } from "@/components/SeedDataButton";
 import { countOpenErrors } from "@/lib/domain/errorLogs";
 import { getSiteSettingsWithSources } from "@/lib/domain/siteSettings";
-
-type CuratorFilter = "all" | "missing" | "set";
+import {
+  adminListQuery,
+  matchesAdminSearch,
+  parseAdminListState,
+  type CuratorFilter,
+} from "@/lib/adminProductList";
 
 const CURATOR_TABS: { key: CuratorFilter; label: string }[] = [
   { key: "all", label: "전체" },
@@ -16,14 +20,16 @@ const CURATOR_TABS: { key: CuratorFilter; label: string }[] = [
 ];
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
-  const { curator } = await searchParams;
-  const filter: CuratorFilter = curator === "missing" || curator === "set" ? curator : "all";
+  const listState = parseAdminListState(await searchParams);
+  const { q, curator: filter } = listState;
+  // Carried to each product's admin page so "목록으로" and deleting come back here.
+  const listQuery = adminListQuery(listState);
   const currentUser = await getCurrentUser();
   if (!currentUser || currentUser.role !== "admin") {
     return <p className="text-sm text-zinc-500">관리자만 접근할 수 있습니다. 관리자로 등록된 계정으로 로그인해주세요.</p>;
   }
 
-  const allProducts = await listAllProducts();
+  const allProducts = (await listAllProducts()).filter((p) => !q || matchesAdminSearch(p, q));
   const counts: Record<CuratorFilter, number> = {
     all: allProducts.length,
     missing: allProducts.filter((p) => !p.curatorUrl).length,
@@ -81,11 +87,37 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         </p>
       )}
 
+      <form action="/admin" className="flex gap-2">
+        {filter !== "all" && <input type="hidden" name="curator" value={filter} />}
+        <input
+          type="search"
+          name="q"
+          defaultValue={q}
+          placeholder="상품명·브랜드·상품 ID 검색"
+          aria-label="상품 검색"
+          className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        <button
+          type="submit"
+          className="shrink-0 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+        >
+          검색
+        </button>
+        {q && (
+          <Link
+            href={`/admin${adminListQuery({ q: "", curator: filter })}`}
+            className="flex shrink-0 items-center rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            초기화
+          </Link>
+        )}
+      </form>
+
       <div className="flex flex-wrap gap-2">
         {CURATOR_TABS.map((tab) => (
           <Link
             key={tab.key}
-            href={tab.key === "all" ? "/admin" : `/admin?curator=${tab.key}`}
+            href={`/admin${adminListQuery({ q, curator: tab.key })}`}
             className={`rounded-full border px-3 py-1 text-sm font-medium ${
               filter === tab.key
                 ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
@@ -123,7 +155,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                 }`}
               >
                 <td className="px-3 py-2">
-                  <Link href={`/admin/products/${p.id}`} className="font-medium hover:underline">
+                  <Link href={`/admin/products/${p.id}${listQuery}`} className="font-medium hover:underline">
                     {p.name}
                   </Link>
                   {p.isSeed && <span className="ml-1 text-xs text-zinc-400">(샘플)</span>}
@@ -141,7 +173,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                     </a>
                   ) : (
                     <Link
-                      href={`/admin/products/${p.id}#curator`}
+                      href={`/admin/products/${p.id}${listQuery}#curator`}
                       className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 hover:underline dark:bg-amber-950 dark:text-amber-300"
                     >
                       ⚠ 미등록 · 등록하기
@@ -157,7 +189,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                 <td className="px-3 py-2">{trackerCounts[i]}명</td>
                 <td className="px-3 py-2">
                   <Link
-                    href={`/admin/products/${p.id}`}
+                    href={`/admin/products/${p.id}${listQuery}`}
                     className="rounded-lg border border-zinc-300 px-2 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                   >
                     상세보기
@@ -168,7 +200,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             {products.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-3 py-6 text-center text-zinc-500">
-                  {filter === "missing"
+                  {q
+                    ? `"${q}"에 맞는 상품이 없어요.`
+                    : filter === "missing"
                     ? "큐레이터 URL이 없는 상품이 없어요. 모두 등록됐어요."
                     : filter === "set"
                       ? "큐레이터 URL이 등록된 상품이 없어요."
