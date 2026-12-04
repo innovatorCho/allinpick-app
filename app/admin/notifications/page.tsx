@@ -11,6 +11,8 @@ import { KakaoTemplateForm } from "@/components/KakaoTemplateForm";
 import { KakaoBatchSettingsForm } from "@/components/KakaoBatchSettingsForm";
 import { getKakaoBatchSettings, SUMMARY_TEMPLATE_PLACEHOLDERS } from "@/lib/domain/kakaoBatchSettings";
 import type { NotificationType } from "@/lib/domain/types";
+import { NotifyChannelsForm } from "@/components/NotifyChannelsForm";
+import { getNotifyChannels, NOTIFY_CHANNEL_FIELDS } from "@/lib/domain/notifyChannels";
 
 const TYPE_LABEL: Record<string, string> = {
   price_drop: "가격 하락",
@@ -35,7 +37,7 @@ export default async function AdminNotificationsPage() {
     return <p className="text-sm text-zinc-500">관리자만 접근할 수 있습니다.</p>;
   }
 
-  const [notifications, users, products, kakaoTemplates, kakaoSendLogs, kakaoDigestLogs, batch] = await Promise.all([
+  const [notifications, users, products, kakaoTemplates, kakaoSendLogs, kakaoDigestLogs, batch, channels] = await Promise.all([
     listAllNotificationsForAdmin(),
     listAllUsers(),
     listAllProducts(),
@@ -43,6 +45,7 @@ export default async function AdminNotificationsPage() {
     listRecentKakaoSendLogs(),
     listRecentKakaoDigestLogs(),
     getKakaoBatchSettings(),
+    getNotifyChannels(),
   ]);
   const kakaoTypes: NotificationType[] = ["price_drop", "target_price"];
 
@@ -54,6 +57,17 @@ export default async function AdminNotificationsPage() {
           가격 하락·목표가 알림이 정상적으로 만들어지고 사용자 화면에 반영되는지 실제 가격 변동을 기다리지 않고
           확인할 수 있습니다.
         </p>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">알림 받는 방식</h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            가격 하락·목표가 알림을 사이트 밖으로 어떤 방식으로 보낼지 정해요. 끈 방식으로는 보내지 않고, 사이트 안
+            알림 목록에는 그대로 남아요.
+          </p>
+        </div>
+        <NotifyChannelsForm fields={NOTIFY_CHANNEL_FIELDS} enabled={channels.enabled} sources={channels.sources} />
       </div>
 
       <div className="flex flex-col gap-3">

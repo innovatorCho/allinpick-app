@@ -2,6 +2,7 @@ import { getDb } from "@/lib/db/client";
 import type { NotificationRow } from "@/lib/db/rows";
 import { sendKakaoNotificationBestEffort } from "@/lib/kakaoMessaging";
 import { sendProductWebPushBestEffort } from "@/lib/webPush";
+import { getNotifyChannels } from "./notifyChannels";
 import type { AppNotification, NotificationType } from "./types";
 
 function toNotification(row: NotificationRow): AppNotification {
@@ -43,7 +44,10 @@ export async function createNotification(input: {
    */
   batchKakao?: boolean;
 }): Promise<void> {
-  const queue = input.sendKakao === true && input.batchKakao === true;
+  // Admin "알림 받는 방식": channels switched off get nothing (the in-app row is always kept).
+  const channels = input.sendKakao ? (await getNotifyChannels()).enabled : null;
+  const anyOutside = channels != null && (channels.kakao || channels.push);
+  const queue = anyOutside && input.batchKakao === true;
   const db = await getDb();
   await db
     .prepare(
@@ -75,8 +79,8 @@ export async function createNotification(input: {
       newPrice: input.newPrice,
       targetPrice: input.targetPrice,
     };
-    sendKakaoNotificationBestEffort(input.userId, alert);
-    sendProductWebPushBestEffort(input.userId, alert);
+    if (channels?.kakao) sendKakaoNotificationBestEffort(input.userId, alert);
+    if (channels?.push) sendProductWebPushBestEffort(input.userId, alert);
   }
 }
 

@@ -24,6 +24,7 @@ import {
   saveKakaoBatchSettings,
 } from "@/lib/domain/kakaoBatchSettings";
 import { flushKakaoBatches } from "@/lib/kakaoBatch";
+import { getNotifyChannels, saveNotifyChannels } from "@/lib/domain/notifyChannels";
 import { buildKakaoSummaryObject } from "@/lib/kakaoMessaging";
 import type { CollectResult } from "@/collectors/oliveyoung/types";
 
@@ -36,6 +37,8 @@ process.env.KAKAO_CLIENT_SECRET = "test-kakao-client-secret";
 process.env.APP_BASE_URL = "https://allinpick.test";
 delete process.env.KAKAO_BATCH_WINDOW_MINUTES;
 delete process.env.KAKAO_SUMMARY_TEMPLATE;
+delete process.env.NOTIFY_KAKAO_ENABLED;
+delete process.env.NOTIFY_PUSH_ENABLED;
 
 let passed = 0;
 let failed = 0;
@@ -232,6 +235,40 @@ async function main() {
     const skipped = (await listRecentKakaoSendLogs()).filter((l) => l.userId === "user-a" && l.status === "skipped");
     assert.equal(skipped.length, 1);
     assert.equal(sent.length, before + 1, "only the Kakao-linked user got a message");
+  });
+
+  await test("알림 받는 방식: 카카오톡을 끄면 알림은 사이트에만 남고 카톡은 보내지 않음, 다시 켜면 보냄", async () => {
+    assert.equal((await getNotifyChannels()).enabled.kakao, true, "기본은 켜짐");
+    assert.equal((await getNotifyChannels()).enabled.sms, false, "문자는 준비 중이라 항상 꺼짐");
+    await saveNotifyChannels({ kakao: false, push: false, sms: true });
+    assert.equal((await getNotifyChannels()).enabled.sms, false, "준비 중인 방식은 저장해도 켜지지 않음");
+    assert.equal((await getNotifyChannels()).sources.kakao, "admin");
+
+    await registerProductForUser(urlFor("KB05"), user.id, priced(10000));
+    const before = sent.length;
+    const inAppBefore = (await listNotificationsForUser(user.id)).length;
+    await recollectProduct("KB05", priced(9000));
+    assert.equal((await listNotificationsForUser(user.id)).length, inAppBefore + 1, "사이트 안 알림은 생김");
+    assert.equal((await listPendingKakaoForUser(user.id)).length, 0, "보낼 곳이 없으면 대기열에 넣지 않음");
+    await flushKakaoBatches(later(100 * DEFAULT_BATCH_WINDOW_MINUTES));
+    assert.equal(sent.length, before);
+
+    await saveNotifyChannels({ kakao: true });
+    await recollectProduct("KB05", priced(8000));
+    await flushKakaoBatches(later(200 * DEFAULT_BATCH_WINDOW_MINUTES));
+    assert.equal(sent.length, before + 1, "다시 켜면 카톡 발송");
+  });
+
+  await test("알림 받는 방식: 환경변수 NOTIFY_KAKAO_ENABLED=false는 관리자 값이 없을 때만 적용", async () => {
+    process.env.NOTIFY_PUSH_ENABLED = "false";
+    const { getDb } = await import("@/lib/db/client");
+    const db = await getDb();
+    await db.prepare(`DELETE FROM app_settings WHERE key = ?`).run("notify.channel.push");
+    assert.equal((await getNotifyChannels()).enabled.push, false);
+    assert.equal((await getNotifyChannels()).sources.push, "env");
+    await saveNotifyChannels({ push: true });
+    assert.equal((await getNotifyChannels()).enabled.push, true, "관리자 값이 우선");
+    delete process.env.NOTIFY_PUSH_ENABLED;
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

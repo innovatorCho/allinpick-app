@@ -16,6 +16,7 @@ import { runLog } from "@/lib/runLog";
 import { getBaseUrl } from "@/lib/auth/providers";
 import { truncateProductName } from "@/lib/domain/kakaoTemplates";
 import { formatKrw } from "@/lib/format";
+import { getNotifyChannels } from "@/lib/domain/notifyChannels";
 
 /**
  * Batched Kakao price alerts. Price drops found by the collector are saved
@@ -37,12 +38,14 @@ export async function flushKakaoBatches(now = new Date()): Promise<void> {
   let userIds: string[];
   let windowMinutes: number;
   let templates: { title: string; body: string };
+  let channels: Channels;
   try {
     userIds = await listUsersWithPendingKakao();
     if (userIds.length === 0) return;
     const settings = await getKakaoBatchSettings();
     windowMinutes = settings.windowMinutes;
     templates = { title: settings.summaryTitleTemplate, body: settings.summaryTemplate };
+    channels = (await getNotifyChannels()).enabled;
   } catch (err) {
     await recordError({ source: "kakao-batch:load", error: err });
     return;
@@ -58,7 +61,7 @@ export async function flushKakaoBatches(now = new Date()): Promise<void> {
 
       const pending = await listPendingKakaoForUser(userId);
       if (pending.length === 0) continue;
-      await sendBatch(userId, pending, templates);
+      await sendBatch(userId, pending, templates, channels);
       // Cleared even when the send failed or was skipped: the outcome is in
       // the send log, and retrying would only re-send stale prices later.
       await clearKakaoPending(pending.map((n) => n.id));
@@ -68,11 +71,18 @@ export async function flushKakaoBatches(now = new Date()): Promise<void> {
   }
 }
 
+/** Admin "알림 받는 방식" switches (lib/domain/notifyChannels.ts). */
+type Channels = { kakao: boolean; push: boolean };
+
 async function sendBatch(
   userId: string,
   pending: PendingKakaoNotification[],
-  templates: { title: string; body: string }
+  templates: { title: string; body: string },
+  channels: Channels
 ): Promise<void> {
+  // Both off (switched off after these were queued): nothing to send; the caller clears the queue.
+  if (!channels.kakao && !channels.push) return;
+
   // A product reaching its target price produces both a price_drop and a
   // target_price notification; per product, keep the latest prices and
   // prefer the target alert.
@@ -87,8 +97,8 @@ async function sendBatch(
     const [n] = products;
     runLog(`카카오 알림 발송 · 사용자 ${userId} · 상품 ${n.productId}`, "kakao");
     const alert = { type: n.type, productId: n.productId, oldPrice: n.oldPrice, newPrice: n.newPrice, targetPrice: n.targetPrice };
-    await sendKakaoNotification(userId, alert);
-    await sendProductWebPush(userId, alert);
+    if (channels.kakao) await sendKakaoNotification(userId, alert);
+    if (channels.push) await sendProductWebPush(userId, alert);
     return;
   }
 
@@ -107,7 +117,7 @@ async function sendBatch(
   const title = renderSummaryTemplate(templates.title, vars);
   const description = renderSummaryTemplate(templates.body, vars);
   runLog(`카카오 묶음 알림 발송 · 사용자 ${userId} · 상품 ${products.length}개 · 대표 ${top.productId}`, "kakao");
-  await sendKakaoSummary(userId, {
+  if (channels.kakao) await sendKakaoSummary(userId, {
     items: products.map((n) => ({ productId: n.productId, type: n.type })),
     title,
     description,
@@ -125,7 +135,7 @@ async function sendBatch(
     top.oldPrice != null && top.newPrice != null
       ? `\n${truncateProductName(vars.topProductName)} ${formatKrw(top.oldPrice)} → ${formatKrw(top.newPrice)}`
       : "";
-  await sendWebPushToUser(userId, {
+  if (channels.push) await sendWebPushToUser(userId, {
     title,
     body: description + priceLine,
     url: `${getBaseUrl()}/my#notifications`,

@@ -6,6 +6,7 @@ import { recordError } from "@/lib/domain/errorLogs";
 import { getSiteSettings } from "@/lib/domain/siteSettings";
 import { getBaseUrl } from "@/lib/auth/providers";
 import { sendWebPushToUser } from "@/lib/webPush";
+import { getNotifyChannels } from "@/lib/domain/notifyChannels";
 
 export interface PushSubscriptionInput {
   endpoint: string;
@@ -28,6 +29,8 @@ function isValid(sub: PushSubscriptionInput): boolean {
 export async function subscribePushAction(sub: PushSubscriptionInput, userAgent: string): Promise<{ error?: string }> {
   const user = await requireUser();
   if (!isValid(sub)) return { error: "알림 정보를 확인하지 못했어요. 다시 시도해주세요." };
+  // Admin turned device alerts off (the button is hidden then; this covers a page opened before that).
+  if (!(await getNotifyChannels()).enabled.push) return { error: "지금은 기기 알림을 사용할 수 없어요." };
   try {
     await savePushSubscription({
       userId: user.id,

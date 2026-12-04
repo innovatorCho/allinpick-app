@@ -3,6 +3,7 @@ import { recordError } from "@/lib/domain/errorLogs";
 import { hasSentDigestToday } from "@/lib/domain/kakaoDigestLogs";
 import { sendKakaoDigest } from "@/lib/kakaoMessaging";
 import { DbConnectionError, DbConfigError } from "@/lib/db/client";
+import { getNotifyChannels } from "@/lib/domain/notifyChannels";
 
 /**
  * Daily "오늘 N개 상품 가격이 내려갔어요" KakaoTalk digest — a deliberate
@@ -50,6 +51,8 @@ export async function runDigestCheck(): Promise<void> {
   const now = new Date();
   const { dateKey, hour } = getKstDateKeyAndHour(now);
   if (hour < DIGEST_HOUR_KST) return; // today's window hasn't opened yet — try again on the next call
+  // The digest is a KakaoTalk message: off when the admin turned KakaoTalk alerts off.
+  if (!(await getNotifyChannels()).enabled.kakao) return;
 
   const startOfDayIso = new Date(`${dateKey}T00:00:00+09:00`).toISOString();
 

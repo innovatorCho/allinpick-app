@@ -23,6 +23,8 @@
  *
  * Only one worker should run at a time; two would collect the same products.
  */
+// First: time-stamps every console line below (and in everything imported after it).
+import "./consoleTimestamps.ts";
 import { hostname } from "node:os";
 import { runOneCycle } from "@/lib/priceScheduler";
 import { listUncollectedTrackedProductIds, markDueNow } from "@/lib/domain/products";

@@ -11,6 +11,7 @@ import { isAwaitingFirstCollection } from "@/lib/collectStatusLabels";
 import { PushSubscribeButton } from "@/components/PushSubscribeButton";
 import { KakaoChannelButton } from "@/components/KakaoChannelButton";
 import { getSiteSettings } from "@/lib/domain/siteSettings";
+import { getNotifyChannels } from "@/lib/domain/notifyChannels";
 import { getVapidPublicKey } from "@/lib/webPush";
 import { formatKrw } from "@/lib/format";
 
@@ -62,7 +63,8 @@ export default async function MyPage({ searchParams }: PageProps<"/my">) {
   });
   const unreadCount = await countUnread(currentUser.id);
   const site = await getSiteSettings();
-  const vapidPublicKey = getVapidPublicKey();
+  // Hidden when an admin turned device alerts off (알림 관리 → 알림 받는 방식).
+  const vapidPublicKey = (await getNotifyChannels()).enabled.push ? getVapidPublicKey() : null;
 
   return (
     <div className="flex flex-col gap-10">

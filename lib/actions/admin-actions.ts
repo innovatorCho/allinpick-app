@@ -23,6 +23,7 @@ import {
 import { saveSiteSettings, SITE_SETTING_FIELDS, type SiteSettingKey } from "@/lib/domain/siteSettings";
 import { endBotBlockWaitNow } from "@/lib/domain/botBlockCooldown";
 import { saveKakaoBatchSettings } from "@/lib/domain/kakaoBatchSettings";
+import { NOTIFY_CHANNEL_FIELDS, saveNotifyChannels, type NotifyChannel } from "@/lib/domain/notifyChannels";
 import type { CollectLogEntry, NotificationType } from "@/lib/domain/types";
 import { COLLECT_LOG_PAGE_SIZE, listCollectLogs } from "@/lib/domain/priceHistory";
 
@@ -260,6 +261,30 @@ export async function updateKakaoTemplateAction(
   }
   revalidatePath("/admin/notifications");
   return { success: true };
+}
+
+export interface NotifyChannelsFormState {
+  error?: string;
+  savedAt?: number;
+}
+
+/** Admin "알림 받는 방식": one checkbox per available channel (unchecked = off). */
+export async function saveNotifyChannelsAction(
+  _prevState: NotifyChannelsFormState | undefined,
+  formData: FormData
+): Promise<NotifyChannelsFormState> {
+  await requireAdmin();
+  const input: Partial<Record<NotifyChannel, boolean>> = {};
+  for (const field of NOTIFY_CHANNEL_FIELDS) {
+    if (field.available) input[field.key] = formData.get(field.key) === "on";
+  }
+  try {
+    await saveNotifyChannels(input);
+  } catch (err) {
+    return { error: dbErrorMessage(err) ?? "저장하지 못했습니다. 오류 로그를 확인해주세요." };
+  }
+  revalidatePath("/", "layout");
+  return { savedAt: Date.now() };
 }
 
 export interface KakaoBatchFormState {
